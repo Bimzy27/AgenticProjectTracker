@@ -151,13 +151,13 @@ describe('TerminalService', () => {
   it('keeps the emitted-character count monotonic when scrollback is trimmed', () => {
     const { service, ptys } = makeService()
     service.create('proj-1', 'C:\\a', 80, 24)
-    // Well past the 200k cap, so the buffer is trimmed from the front.
-    ptys[0].emitData('x'.repeat(250_000))
+    // Well past the cap, so the buffer is trimmed from the front.
+    ptys[0].emitData('x'.repeat(2_500_000))
     const [snapshot] = service.list('proj-1')
     // The buffer is capped, but the offset still counts everything ever emitted;
     // otherwise a pane would replay and then re-apply chunks it already had.
-    expect(snapshot.buffer.length).toBeLessThan(250_000)
-    expect(snapshot.bufferEndOffset).toBe(250_000)
+    expect(snapshot.buffer.length).toBeLessThan(2_500_000)
+    expect(snapshot.bufferEndOffset).toBe(2_500_000)
   })
 
   it('exposes one terminal with its current buffer, and null once closed', () => {
@@ -173,13 +173,24 @@ describe('TerminalService', () => {
     expect(service.get(snapshot.id)).toBeNull()
   })
 
+  it('keeps a whole pane of scrollback, since no pane holds a background terminal', () => {
+    const { service, ptys } = makeService()
+    const snapshot = service.create('proj-1', 'C:\\a', 80, 24)
+    // A pane holds 5000 lines; at a wide ~200 columns that is 1M characters,
+    // and this buffer is the only copy of that history while no pane is
+    // mounted, so none of it may be trimmed away.
+    const line = `${'x'.repeat(199)}\n`
+    for (let i = 0; i < 5000; i++) ptys[0].emitData(line)
+    expect(service.get(snapshot.id)?.buffer.length).toBe(1_000_000)
+  })
+
   it('caps the buffered scrollback so it does not grow without bound', () => {
     const { service, ptys } = makeService()
     const snapshot = service.create('proj-1', 'C:\\a', 80, 24)
-    ptys[0].emitData('a'.repeat(150_000))
-    ptys[0].emitData('b'.repeat(150_000))
+    ptys[0].emitData('a'.repeat(1_500_000))
+    ptys[0].emitData('b'.repeat(1_500_000))
     const buffer = service.list('proj-1').find((t) => t.id === snapshot.id)!.buffer
-    expect(buffer.length).toBeLessThanOrEqual(200_000)
+    expect(buffer.length).toBeLessThanOrEqual(2_000_000)
     expect(buffer.endsWith('b')).toBe(true)
   })
 

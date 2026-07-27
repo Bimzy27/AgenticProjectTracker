@@ -10,8 +10,15 @@ import type { TerminalSnapshot } from '@shared/domain'
  * attaches to an already-running shell. A soft cap, not exact scrollback
  * fidelity: trimming from the front can occasionally cut mid-escape-sequence,
  * which a terminal emulator tolerates fine on the next full repaint.
+ *
+ * Sized to cover what a mounted pane can show, because only the active
+ * terminal has a pane and this buffer is the sole copy of every other
+ * terminal's history: a pane holds 5000 lines of scrollback, so a wide
+ * (~200 column) window is ~1M characters of text before escape sequences.
+ * A raw string at this size is still far cheaper than the parsed cell data
+ * an always-mounted xterm instance used to hold per background terminal.
  */
-const SCROLLBACK_CAP = 200_000
+const SCROLLBACK_CAP = 2_000_000
 
 export interface TerminalEventSink {
   /** `endOffset` is the terminal's total emitted-character count including this chunk. */
