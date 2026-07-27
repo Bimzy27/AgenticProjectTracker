@@ -15,6 +15,25 @@ export function TerminalsTab({ project }: { project: Project }): React.JSX.Eleme
   const [activeId, setActiveId] = useState<string | null>(null)
   const [closing, setClosing] = useState<TerminalSnapshot | null>(null)
   const [error, setError] = useState<string | null>(null)
+  /**
+   * Where each terminal was scrolled to when its pane was last unmounted, so
+   * switching away and back does not dump you at the bottom of the scrollback.
+   * Lives here rather than in the pane, which is destroyed on every switch, and
+   * out of React state because nothing renders from it.
+   */
+  const scrollAnchors = useRef(new Map<string, number>())
+
+  // Accessors rather than a prop holding the value: a pane reads its anchor
+  // when it mounts and writes one back as it unmounts, so this stays out of
+  // render entirely.
+  const readScrollAnchor = useCallback(
+    (terminalId: string): number | null => scrollAnchors.current.get(terminalId) ?? null,
+    []
+  )
+  const saveScrollAnchor = useCallback((terminalId: string, viewportY: number | null): void => {
+    if (viewportY === null) scrollAnchors.current.delete(terminalId)
+    else scrollAnchors.current.set(terminalId, viewportY)
+  }, [])
 
   useEffect(() => {
     tracker
@@ -34,6 +53,16 @@ export function TerminalsTab({ project }: { project: Project }): React.JSX.Eleme
       )
     }, [])
   )
+
+  // A closed terminal's anchor is dead weight; its pane's unmount writes one
+  // last anchor as it goes, so this prunes afterwards rather than on close.
+  useEffect(() => {
+    if (!terminals) return
+    const open = new Set(terminals.map((t) => t.id))
+    for (const id of [...scrollAnchors.current.keys()]) {
+      if (!open.has(id)) scrollAnchors.current.delete(id)
+    }
+  }, [terminals])
 
   const createTerminal = (): void => {
     setError(null)
@@ -116,7 +145,14 @@ export function TerminalsTab({ project }: { project: Project }): React.JSX.Eleme
           not the shell's owner). Keying by id makes switching a genuine
           unmount/remount, which re-attaches and replays the buffer.
         */}
-        {activeTerminal && <TerminalPane key={activeTerminal.id} terminal={activeTerminal} />}
+        {activeTerminal && (
+          <TerminalPane
+            key={activeTerminal.id}
+            terminal={activeTerminal}
+            readScrollAnchor={readScrollAnchor}
+            saveScrollAnchor={saveScrollAnchor}
+          />
+        )}
       </div>
       {closing && (
         <div className="modal-backdrop" onClick={() => setClosing(null)}>
@@ -154,7 +190,17 @@ function readXtermTheme(): ITheme {
   }
 }
 
-function TerminalPane({ terminal }: { terminal: TerminalSnapshot }): React.JSX.Element {
+function TerminalPane({
+  terminal,
+  readScrollAnchor,
+  saveScrollAnchor
+}: {
+  terminal: TerminalSnapshot
+  /** The line this pane should scroll back to after replay, or null to sit at the bottom. */
+  readScrollAnchor: (terminalId: string) => number | null
+  /** Called on unmount with the line to return to, or null if the pane was already at the bottom. */
+  saveScrollAnchor: (terminalId: string, viewportY: number | null) => void
+}): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null)
   const xtermRef = useRef<XTerm | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
@@ -193,17 +239,38 @@ function TerminalPane({ terminal }: { terminal: TerminalSnapshot }): React.JSX.E
     // process while no pane is mounted for it, so the listTerminals copy goes
     // stale as soon as another terminal is selected.
     const attach = attachRef.current
+    /**
+     * Puts the viewport back where this terminal was left, once the replayed
+     * output has actually been parsed. Approximate if the shell overflowed its
+     * buffer while unmounted, since trimming shifts every line index down;
+     * clamping keeps that case at the bottom rather than out of bounds.
+     */
+    const anchor = readScrollAnchor(terminal.id)
+    const restoreScrollAnchor = (): void => {
+      // Left at the bottom: stay there, so live output keeps scrolling into view.
+      if (anchor === null) return
+      term.scrollToLine(Math.min(anchor, term.buffer.active.baseY))
+    }
     const replay = (snapshot: Pick<TerminalSnapshot, 'buffer' | 'bufferEndOffset'>): void => {
       if (attach.attached) return
       attach.attached = true
       attachedOffsetRef.current = snapshot.bufferEndOffset
-      if (snapshot.buffer) term.write(snapshot.buffer)
-      // Anything that streamed in while the fetch was in flight, minus what the
-      // buffer already covered.
-      for (const { chunk, endOffset } of attach.queued) {
-        if (endOffset > snapshot.bufferEndOffset) term.write(chunk)
-      }
+      // Anything that streamed in while the fetch was in flight goes after the
+      // buffer, minus what the buffer already covered.
+      const pending = [
+        ...(snapshot.buffer ? [snapshot.buffer] : []),
+        ...attach.queued.filter((q) => q.endOffset > snapshot.bufferEndOffset).map((q) => q.chunk)
+      ]
       attach.queued = []
+      if (pending.length === 0) {
+        restoreScrollAnchor()
+        return
+      }
+      // Writes are parsed asynchronously and each one scrolls the viewport, so
+      // the anchor can only be restored from the last write's callback.
+      pending.forEach((chunk, i) =>
+        i === pending.length - 1 ? term.write(chunk, restoreScrollAnchor) : term.write(chunk)
+      )
     }
     void tracker
       .invoke('getTerminal', terminal.id)
@@ -232,6 +299,11 @@ function TerminalPane({ terminal }: { terminal: TerminalSnapshot }): React.JSX.E
     media.addEventListener('change', applyTheme)
 
     return () => {
+      // Hand the scroll position back before the instance holding it is
+      // destroyed; sitting at the bottom is stored as "no anchor" so a
+      // terminal left following its output keeps doing that on return.
+      const view = term.buffer.active
+      saveScrollAnchor(terminal.id, view.viewportY < view.baseY ? view.viewportY : null)
       dataDisposable.dispose()
       resizeObserver.disconnect()
       media.removeEventListener('change', applyTheme)

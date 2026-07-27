@@ -45,6 +45,12 @@ test.beforeAll(async () => {
       '  }',
       // Emits after a delay so a test can switch away and have this land while
       // no pane is mounted for this shell.
+      // Enough numbered lines to fill a pane's scrollback several times over,
+      // so a test can scroll up and land well away from the bottom.
+      "  if (line.trim() === 'flood') {",
+      '    for (let i = 1; i <= 400; i++) process.stdout.write(`line ${i}\\r\\n`)',
+      '    return',
+      '  }',
       "  if (line.trim() === 'delayed') {",
       "    setTimeout(() => process.stdout.write('delayed output arrived\\r\\n'), 300)",
       '    return',
@@ -180,4 +186,34 @@ test('closing a live terminal asks for confirmation; closing an exited one does 
   await expect(page.locator('.modal')).toHaveCount(0)
   await expect(terminal2).toHaveCount(0)
   await expect(page.getByText('No terminals open for this project.')).toBeVisible()
+})
+
+test('scrolled-back position survives switching to another terminal and back', async () => {
+  // Switching unmounts the pane holding the scroll position, so returning to a
+  // terminal you had scrolled up in must not dump you back at the bottom.
+  // Addressed by position, not title: the previous test closed every terminal
+  // but titles keep counting up, so these two are simply the only ones left.
+  await page.getByRole('button', { name: '+ New terminal' }).click()
+  const scrolled = page.locator('.terminal-subtab').first()
+  await page.locator('.terminal-pane.active .terminal-surface').click()
+  await page.keyboard.type('flood')
+  await page.keyboard.press('Enter')
+
+  const rows = page.locator('.terminal-pane.active .xterm-rows')
+  await expect(rows).toContainText('line 400')
+
+  await page.locator('.terminal-pane.active .terminal-surface').hover()
+  await page.mouse.wheel(0, -3000)
+  // Only the visible viewport is in the DOM, so losing the last line proves the
+  // view really moved up into the scrollback.
+  await expect(rows).not.toContainText('line 400')
+  const marker = (await rows.textContent())?.match(/line \d+/)?.[0]
+  expect(marker).toBeTruthy()
+
+  await page.getByRole('button', { name: '+ New terminal' }).click()
+  await expect(page.locator('.terminal-subtab').nth(1)).toHaveClass(/active/)
+  await scrolled.click()
+
+  await expect(rows).toContainText(marker!)
+  await expect(rows).not.toContainText('line 400')
 })
