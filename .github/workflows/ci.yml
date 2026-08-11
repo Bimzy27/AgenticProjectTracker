@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
 
 jobs:
@@ -24,3 +24,18 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
+
+  # The full dev-build E2E suite drives the real Electron app via Playwright.
+  # Kept to windows-latest (the primary, release-matching platform) so the gate
+  # stays reliable: the matrix build above already proves cross-platform builds,
+  # and Electron E2E on the untested Linux/macOS runners would only add flake.
+  e2e:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:e2e

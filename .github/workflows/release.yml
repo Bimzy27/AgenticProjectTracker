@@ -32,6 +32,10 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      # Gate the release on the full dev-build E2E suite before packaging: a
+      # regression in flows like remove-project must block the release, not just
+      # local runs. The smoke test below still gates on the packaged exe.
+      - run: npm run test:e2e
       - run: npm run package
       # Install the built NSIS installer silently and smoke-test the installed
       # app before publishing: dev-build tests cannot catch asar packaging bugs
