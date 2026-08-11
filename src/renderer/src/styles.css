@@ -373,6 +373,44 @@ select:focus {
   align-items: center;
   gap: 8px;
 }
+.card-title-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-remove {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 6px;
+  opacity: 0;
+  transition:
+    opacity 0.12s ease,
+    color 0.12s ease,
+    background 0.12s ease;
+}
+.project-card:hover .card-remove,
+.card-remove:focus-visible {
+  opacity: 1;
+}
+.card-remove:hover {
+  color: var(--failure);
+  background: var(--bg-hover);
+}
+.card-remove-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-hover);
+}
+.card-remove-confirm p {
+  margin: 0;
+  font-size: 13px;
+}
 .card-title-row h2,
 .project-card h2 {
   font-size: 15px;

@@ -296,3 +296,24 @@ test('clicking the sidebar usage bars opens the About view', async () => {
   await page.getByRole('button', { name: 'Claude usage' }).click()
   await expect(page.getByRole('heading', { name: 'About' })).toBeVisible()
 })
+
+test('removing a project takes it off the dashboard after a confirmation', async () => {
+  await page.getByRole('button', { name: '⌂ Dashboard' }).click()
+  const card = page.locator('.project-card', { hasText: 'E2E Demo' })
+  await expect(card).toBeVisible()
+
+  // The remove control asks for confirmation before untracking, so a stray
+  // click does not silently drop a project.
+  await card.getByRole('button', { name: 'Remove E2E Demo' }).click()
+  await expect(card.getByText('Stop tracking this project?')).toBeVisible()
+
+  await card.getByRole('button', { name: 'Remove', exact: true }).click()
+
+  await expect(page.getByRole('heading', { name: 'E2E Demo' })).toHaveCount(0)
+  await expect(page.getByText('No projects yet')).toBeVisible()
+  // The removal persists to the registry the main process owns. The write is
+  // debounced, so poll rather than read once and race it.
+  await expect
+    .poll(() => JSON.parse(readFileSync(join(userData, 'projects.json'), 'utf8')).projects.length)
+    .toBe(0)
+})

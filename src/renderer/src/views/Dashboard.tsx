@@ -95,17 +95,36 @@ function ProjectCard({
   status: ProjectStatusSummary | null
   onOpen: (tab: ProjectTab) => void
 }): React.JSX.Element {
+  const [confirmingRemove, setConfirmingRemove] = useState(false)
+
+  const requestRemove = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    setConfirmingRemove(true)
+  }
+  const cancelRemove = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    setConfirmingRemove(false)
+  }
+  const confirmRemove = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    tracker.invoke('removeProject', project.id).catch(console.error)
+  }
+
   if (status?.state === 'missing') {
     return (
       <div className="project-card error">
         <h2>{project.name}</h2>
         <p className="error-text">Directory not found: {project.path}</p>
-        <div className="card-actions">
-          <button onClick={() => void relocate(project.id)}>Relocate…</button>
-          <button className="danger" onClick={() => void tracker.invoke('removeProject', project.id)}>
-            Remove
-          </button>
-        </div>
+        {confirmingRemove ? (
+          <RemoveConfirm onConfirm={confirmRemove} onCancel={cancelRemove} />
+        ) : (
+          <div className="card-actions">
+            <button onClick={() => void relocate(project.id)}>Relocate…</button>
+            <button className="danger" onClick={requestRemove}>
+              Remove
+            </button>
+          </div>
+        )}
       </div>
     )
   }
@@ -114,7 +133,17 @@ function ProjectCard({
     <div className="project-card" onClick={() => onOpen('diffs')} role="button" tabIndex={0}>
       <div className="card-title-row">
         <h2>{project.name}</h2>
-        {status?.pipeline && <StatusBadge status={status.pipeline.overall} />}
+        <div className="card-title-actions">
+          {status?.pipeline && <StatusBadge status={status.pipeline.overall} />}
+          <button
+            className="card-remove linkish"
+            title="Remove project"
+            aria-label={`Remove ${project.name}`}
+            onClick={requestRemove}
+          >
+            ✕
+          </button>
+        </div>
       </div>
       <p className="muted">
         {project.github ? `${project.github.owner}/${project.github.repo}` : 'no GitHub repo'}
@@ -158,6 +187,27 @@ function ProjectCard({
           ))}
         </div>
       )}
+      {confirmingRemove && <RemoveConfirm onConfirm={confirmRemove} onCancel={cancelRemove} />}
+    </div>
+  )
+}
+
+function RemoveConfirm({
+  onConfirm,
+  onCancel
+}: {
+  onConfirm: (e: React.MouseEvent) => void
+  onCancel: (e: React.MouseEvent) => void
+}): React.JSX.Element {
+  return (
+    <div className="card-remove-confirm" onClick={(e) => e.stopPropagation()}>
+      <p className="muted">Stop tracking this project? Your files stay on disk.</p>
+      <div className="card-actions">
+        <button className="danger" onClick={onConfirm}>
+          Remove
+        </button>
+        <button onClick={onCancel}>Cancel</button>
+      </div>
     </div>
   )
 }
