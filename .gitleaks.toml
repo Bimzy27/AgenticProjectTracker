@@ -1,0 +1,20 @@
+# gitleaks configuration
+#
+# Extends the built-in gitleaks ruleset and adds a project-scoped allowlist.
+# The only entry allowlists the `dist/` build output. Electron packages the app
+# into `dist/win-unpacked/resources/app.asar`, which bundles third-party
+# dependency fixtures (test private keys) that gitleaks flags as leaks. `dist/`
+# is gitignored and never part of a changeset, so these are false positives that
+# would otherwise drown out real findings during audit.
+#
+# Scope is deliberately limited to build artifacts under `dist/`; source and
+# test fixtures are still scanned.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore packaged build artifacts (gitignored, not source)"
+paths = [
+  '''(^|/)dist/''',
+]
