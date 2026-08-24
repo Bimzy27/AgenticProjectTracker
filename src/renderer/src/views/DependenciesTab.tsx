@@ -219,7 +219,9 @@ function DependencyRow({
             {node.range}
           </span>
         )}
-        {node.scope && <span className={`badge dep-scope dep-scope-${node.scope}`}>{SCOPE_LABELS[node.scope]}</span>}
+        {node.scope && (
+          <span className={`badge dep-scope dep-scope-${node.scope}`}>{SCOPE_LABELS[node.scope]}</span>
+        )}
         {isCycle && (
           <span className="badge dep-cycle" title="Already shown higher up this branch (dependency cycle)">
             ↺ cycle
@@ -237,9 +239,7 @@ function DependencyRow({
           {childNames.map((childName) => {
             const child = index.nodes.get(childName)
             if (!child) return null
-            return (
-              <DependencyRow key={childName} node={child} index={index} ancestors={nextAncestors} />
-            )
+            return <DependencyRow key={childName} node={child} index={index} ancestors={nextAncestors} />
           })}
         </ul>
       )}

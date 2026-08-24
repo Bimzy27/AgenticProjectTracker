@@ -914,12 +914,7 @@ export interface ProjectSkills {
 export type DependencyScope = 'production' | 'development' | 'peer' | 'optional'
 
 /** All dependency scopes, in the precedence/display order the UI uses. */
-export const DEPENDENCY_SCOPES: readonly DependencyScope[] = [
-  'production',
-  'development',
-  'peer',
-  'optional'
-]
+export const DEPENDENCY_SCOPES: readonly DependencyScope[] = ['production', 'development', 'peer', 'optional']
 
 /**
  * One package in a project's dependency graph. `direct` packages are declared
