@@ -903,3 +903,89 @@ export interface ProjectSkills {
   /** From <project.path>/.claude/skills, root only (no nested/monorepo dirs); applies to this project alone. */
   project: SkillEntry[]
 }
+
+// ---------- Dependency graph ----------
+
+/**
+ * Which manifest section a direct dependency was declared in. A package listed
+ * in more than one section is reported once under the highest-precedence scope:
+ * production, then peer, then optional, then development.
+ */
+export type DependencyScope = 'production' | 'development' | 'peer' | 'optional'
+
+/** All dependency scopes, in the precedence/display order the UI uses. */
+export const DEPENDENCY_SCOPES: readonly DependencyScope[] = [
+  'production',
+  'development',
+  'peer',
+  'optional'
+]
+
+/**
+ * One package in a project's dependency graph. `direct` packages are declared
+ * in the project's own package.json; the rest are transitive, discovered by
+ * walking the installed packages' manifests under node_modules.
+ */
+export interface DependencyNode {
+  /** Package name; unique within the graph (installed packages are deduped by name, as npm hoists them). */
+  name: string
+  /** Resolved version from the installed package's manifest; null when the package is not installed. */
+  version: string | null
+  /** Short description from the installed manifest; null when unavailable. */
+  description: string | null
+  /** True when the project's own package.json declares this package directly. */
+  direct: boolean
+  /** Declared scope for a direct dependency; null for transitive-only packages. */
+  scope: DependencyScope | null
+  /** Version range the manifest declared for a direct dependency (e.g. "^19.2.0"); null for transitive-only. */
+  range: string | null
+  /** True when a declared dependency could not be found under node_modules (declared but not installed). */
+  missing: boolean
+}
+
+/**
+ * A directed edge from a package to one of its own dependencies. Edges cover
+ * package-to-package (transitive) relationships used to expand the graph; a
+ * direct dependency of the project is instead flagged on its node via `direct`.
+ */
+export interface DependencyEdge {
+  /** Depending package name. */
+  from: string
+  /** Depended-upon package name. */
+  to: string
+}
+
+/** Rollup counts shown in the dependency visualizer's summary. */
+export interface DependencyCounts {
+  production: number
+  development: number
+  peer: number
+  optional: number
+  /** Distinct packages in the graph, including transitive ones. */
+  total: number
+  /** Direct dependencies declared but not found under node_modules. */
+  missing: number
+}
+
+/**
+ * A project's dependency graph, built from its package.json plus the manifests
+ * of the packages installed under node_modules. `hasManifest` is false for a
+ * project that is not a Node package; `manifestError` is set when the
+ * package.json exists but could not be parsed.
+ */
+export interface DependencyGraph {
+  projectId: string
+  /** False when the project has no package.json at its root. */
+  hasManifest: boolean
+  /** Message when package.json exists but could not be read or parsed; null otherwise. */
+  manifestError: string | null
+  /** Root package name from the manifest; null when absent. */
+  rootName: string | null
+  /** Root package version from the manifest; null when absent. */
+  rootVersion: string | null
+  /** All packages in the graph, sorted by name. */
+  nodes: DependencyNode[]
+  /** Package-to-package edges, sorted by (from, to). */
+  edges: DependencyEdge[]
+  counts: DependencyCounts
+}

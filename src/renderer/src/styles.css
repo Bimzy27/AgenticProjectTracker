@@ -1974,3 +1974,124 @@ a.project-link:hover {
   font-size: 12.5px;
   line-height: 1.4;
 }
+
+/* Dependencies */
+.dep-summary {
+  margin-bottom: 14px;
+}
+.dep-root {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.dep-root-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+.badge.dep-version {
+  color: var(--text-muted);
+  font-family: 'Cascadia Code', Consolas, monospace;
+  font-size: 11px;
+}
+.dep-missing-value {
+  color: var(--warning);
+}
+.dep-filters {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.dep-search {
+  margin-left: auto;
+  min-width: 180px;
+}
+.dep-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dep-tree-nested {
+  margin: 6px 0 2px 12px;
+  padding-left: 12px;
+  border-left: 1px dashed var(--border);
+}
+.dep-node {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.dep-tree-nested .dep-node {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 2px 0;
+}
+.dep-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dep-toggle {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1;
+}
+.dep-toggle:hover {
+  color: var(--accent);
+}
+.dep-toggle-empty {
+  cursor: default;
+}
+.dep-name {
+  font-weight: 600;
+  font-family: 'Cascadia Code', Consolas, monospace;
+  font-size: 13px;
+}
+.dep-range {
+  color: var(--text-muted);
+  font-family: 'Cascadia Code', Consolas, monospace;
+  font-size: 11.5px;
+}
+.dep-child-count {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  margin-left: auto;
+}
+.dep-description {
+  margin: 4px 0 0 28px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.badge.dep-scope-production {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.badge.dep-scope-development {
+  color: var(--text-muted);
+}
+.badge.dep-scope-peer {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+.badge.dep-scope-optional {
+  color: var(--text-muted);
+  border-style: dashed;
+}
+.badge.dep-cycle {
+  color: var(--text-muted);
+}

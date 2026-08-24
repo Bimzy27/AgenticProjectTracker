@@ -5,6 +5,7 @@ import { InfoTip } from '../components/InfoTip'
 import { ProjectLinksDialog } from '../components/ProjectLinksDialog'
 import { ProjectVercelDialog } from '../components/ProjectVercelDialog'
 import { AnalyticsTab } from './AnalyticsTab'
+import { DependenciesTab } from './DependenciesTab'
 import { DiffsTab } from './DiffsTab'
 import { PipelinesTab } from './PipelinesTab'
 import { ReleaseTab } from './ReleaseTab'
@@ -14,7 +15,15 @@ import { TasksTab } from './TasksTab'
 import { TerminalsTab } from './TerminalsTab'
 
 export type ProjectTab =
-  'tasks' | 'diffs' | 'sessions' | 'terminals' | 'pipelines' | 'release' | 'analytics' | 'skills'
+  | 'tasks'
+  | 'diffs'
+  | 'sessions'
+  | 'terminals'
+  | 'pipelines'
+  | 'release'
+  | 'analytics'
+  | 'dependencies'
+  | 'skills'
 
 const TABS: Array<{ id: ProjectTab; label: string }> = [
   { id: 'tasks', label: 'Tasks' },
@@ -24,6 +33,7 @@ const TABS: Array<{ id: ProjectTab; label: string }> = [
   { id: 'pipelines', label: 'Pipelines' },
   { id: 'release', label: 'Release' },
   { id: 'analytics', label: 'Analytics' },
+  { id: 'dependencies', label: 'Dependencies' },
   { id: 'skills', label: 'Skills' }
 ]
 
@@ -180,6 +190,11 @@ export function ProjectView({
       {visitedTabs.has('analytics') && (
         <div className={tabPanelClass(tab === 'analytics')}>
           <AnalyticsTab key={project.id} project={project} />
+        </div>
+      )}
+      {visitedTabs.has('dependencies') && (
+        <div className={tabPanelClass(tab === 'dependencies')}>
+          <DependenciesTab project={project} />
         </div>
       )}
       {visitedTabs.has('skills') && (

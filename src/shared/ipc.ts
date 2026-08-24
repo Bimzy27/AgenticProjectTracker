@@ -8,6 +8,7 @@ import type {
   AddProjectInput,
   AnalyticsWidget,
   AnalyticsWidgetInput,
+  DependencyGraph,
   DirectoryInspection,
   EditorLaunchResult,
   GithubAuthState,
@@ -248,6 +249,16 @@ export interface TrackerApi {
    * re-fetches on demand rather than watching for filesystem changes.
    */
   listProjectSkills(projectId: string): Promise<ProjectSkills>
+
+  // Dependencies
+  /**
+   * The project's package dependency graph, built from its root package.json
+   * and the manifests of packages installed under node_modules. Read fresh
+   * from disk on every call; the UI re-fetches on demand. Never rejects for an
+   * absent or malformed package.json: those come back in-band via
+   * DependencyGraph.hasManifest / manifestError.
+   */
+  getDependencyGraph(projectId: string): Promise<DependencyGraph>
 }
 
 /** Push events flowing from services to the UI. */

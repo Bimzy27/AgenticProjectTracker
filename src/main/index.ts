@@ -8,6 +8,7 @@ import { emitTrackerEvent, registerTrackerApi } from './ipc'
 import { ActiveTasksService } from './services/ActiveTasksService'
 import { AnalyticsService } from './services/AnalyticsService'
 import { DashboardStore } from './services/DashboardStore'
+import { DependencyService } from './services/DependencyService'
 import { EditorService } from './services/EditorService'
 import {
   GithubReleasesProvider,
@@ -244,6 +245,8 @@ function composeServices(): {
   // APT_CLAUDE_HOME is a test seam; undefined falls back to ~/.claude
   const skills = new SkillsService(process.env.APT_CLAUDE_HOME)
 
+  const dependencies = new DependencyService()
+
   const editor = new EditorService({
     // APT_TEST_EDITOR_CMD is a test seam: treat this executable as VS Code
     // so E2E runs never depend on (or launch) a real install.
@@ -309,6 +312,7 @@ function composeServices(): {
     settings,
     terminals,
     skills,
+    dependencies,
     applyTheme: (pref) => {
       nativeTheme.themeSource = pref
     },

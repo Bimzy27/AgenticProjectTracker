@@ -12,6 +12,7 @@ import type {
 import type { TrackerApi } from '@shared/ipc'
 import type { ActiveTasksService } from './services/ActiveTasksService'
 import type { AnalyticsService } from './services/AnalyticsService'
+import type { DependencyService } from './services/DependencyService'
 import type { EditorService } from './services/EditorService'
 import type { GithubClient } from './services/GithubClient'
 import type { GithubIssuesService } from './services/GithubIssuesService'
@@ -52,6 +53,7 @@ export interface ApiDeps {
   settings: SettingsStore
   terminals: TerminalService
   skills: SkillsService
+  dependencies: DependencyService
   /**
    * Applies a theme preference to the running app, injected by the
    * composition root (sets Electron's nativeTheme.themeSource, which flips
@@ -233,6 +235,10 @@ export function createTrackerApi(deps: ApiDeps): TrackerApi {
     closeTerminal: async (terminalId: string) => deps.terminals.close(terminalId),
 
     // Skills
-    listProjectSkills: async (projectId: string) => deps.skills.list(deps.store.getOrThrow(projectId).path)
+    listProjectSkills: async (projectId: string) => deps.skills.list(deps.store.getOrThrow(projectId).path),
+
+    // Dependencies
+    getDependencyGraph: async (projectId: string) =>
+      deps.dependencies.analyze(deps.store.getOrThrow(projectId).path, projectId)
   }
 }
