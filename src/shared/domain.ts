@@ -181,9 +181,26 @@ export type SessionPermissionMode = 'plan' | 'acceptEdits' | 'auto'
 
 export type SessionState = 'idle' | 'running' | 'awaiting-input' | 'permission-prompt'
 
+/**
+ * Which local CLI a session's transcripts come from. Kept as a plain string
+ * union so the main process can register additional AgentSessionSource
+ * implementations (see SessionService) without further changes here;
+ * SESSION_AGENT_KIND_LABELS gives known kinds a display label.
+ */
+export type SessionAgentKind = 'claude' | 'codex' | 'grok'
+
+/** Display label per agent kind, used by the Sessions tab. */
+export const SESSION_AGENT_KIND_LABELS: Record<SessionAgentKind, string> = {
+  claude: 'Claude',
+  codex: 'Codex',
+  grok: 'Grok'
+}
+
 export interface SessionSummary {
   id: string
   projectId: string
+  /** Which local CLI this session belongs to; only 'claude' sessions can be managed or resumed. */
+  agentKind: SessionAgentKind
   /** Custom curated title; falls back to derived summary in the UI. */
   title: string | null
   /** Derived from the first or latest exchange. */

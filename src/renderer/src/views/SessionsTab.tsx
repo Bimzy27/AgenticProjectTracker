@@ -1,7 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import type { Project, SessionPermissionMode, SessionSummary, TranscriptItem } from '@shared/domain'
+import type {
+  Project,
+  SessionAgentKind,
+  SessionPermissionMode,
+  SessionSummary,
+  TranscriptItem
+} from '@shared/domain'
+import { SESSION_AGENT_KIND_LABELS } from '@shared/domain'
 import { formatRelativeTime, tracker, useTrackerEvent } from '../tracker'
+
+const AGENT_KIND_FILTERS: Array<{ id: SessionAgentKind | 'all'; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'claude', label: SESSION_AGENT_KIND_LABELS.claude },
+  { id: 'codex', label: SESSION_AGENT_KIND_LABELS.codex },
+  { id: 'grok', label: SESSION_AGENT_KIND_LABELS.grok }
+]
 
 /**
  * Opening guess for a transcript entry's height. Entries vary wildly - a
@@ -39,6 +53,7 @@ export function SessionsTab({ project, initialSelectedId, onOpenTask }: Sessions
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId ?? null)
   const [showArchived, setShowArchived] = useState(false)
   const [starting, setStarting] = useState(false)
+  const [kindFilter, setKindFilter] = useState<SessionAgentKind | 'all'>('all')
 
   // The tab stays mounted across visits (ADR 0005): a fresh focus target
   // (e.g. opened from the inbox) must still take effect even when this isn't
@@ -73,7 +88,9 @@ export function SessionsTab({ project, initialSelectedId, onOpenTask }: Sessions
 
   if (sessions === null) return <div className="empty-state">Loading sessions…</div>
 
-  const visible = sessions.filter((s) => (showArchived ? s.archived : !s.archived))
+  const visible = sessions
+    .filter((s) => (showArchived ? s.archived : !s.archived))
+    .filter((s) => kindFilter === 'all' || s.agentKind === kindFilter)
   const selected = sessions.find((s) => s.id === selectedId) ?? null
 
   return (
@@ -92,9 +109,20 @@ export function SessionsTab({ project, initialSelectedId, onOpenTask }: Sessions
             archived
           </label>
         </div>
+        <div className="agent-kind-filter">
+          {AGENT_KIND_FILTERS.map((f) => (
+            <button
+              key={f.id}
+              className={`chip ${kindFilter === f.id ? 'active' : ''}`}
+              onClick={() => setKindFilter(f.id)}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
         {visible.length === 0 && (
           <div className="empty-state">
-            {showArchived ? 'No archived sessions.' : 'No Claude sessions found for this project yet.'}
+            {showArchived ? 'No archived sessions.' : 'No agent sessions found for this project yet.'}
           </div>
         )}
         {visible.map((session) => (
@@ -145,6 +173,9 @@ function SessionRow({
         {session.title ?? session.summary ?? session.id.slice(0, 8)}
       </div>
       <div className="session-row-meta muted">
+        <span className={`badge agent-kind agent-kind-${session.agentKind}`}>
+          {SESSION_AGENT_KIND_LABELS[session.agentKind]}
+        </span>
         <span className={`badge session-${session.state} ${needsAttention ? 'attention' : ''}`}>
           {STATE_LABEL[session.state]}
         </span>
@@ -220,7 +251,8 @@ function SessionDetail({
   }
 
   const canControl = session.origin === 'managed'
-  const viewOnly = session.liveExternal
+  const foreignAgent = session.agentKind !== 'claude'
+  const viewOnly = session.liveExternal || foreignAgent
 
   return (
     <div className="session-detail-inner">
@@ -286,7 +318,13 @@ function SessionDetail({
           </button>
         </div>
       )}
-      {viewOnly && (
+      {foreignAgent && (
+        <div className="info-banner">
+          {SESSION_AGENT_KIND_LABELS[session.agentKind]} sessions are view-only - responding and permission
+          control are only available for Claude sessions.
+        </div>
+      )}
+      {!foreignAgent && session.liveExternal && (
         <div className="info-banner">
           This session is live in another terminal and is view-only until that process ends.
         </div>
@@ -302,7 +340,13 @@ function SessionDetail({
         <textarea
           value={message}
           disabled={viewOnly}
-          placeholder={viewOnly ? 'Session is controlled elsewhere' : 'Respond to this session…'}
+          placeholder={
+            foreignAgent
+              ? 'View-only session'
+              : viewOnly
+                ? 'Session is controlled elsewhere'
+                : 'Respond to this session…'
+          }
           onChange={(e) => setMessage(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send()

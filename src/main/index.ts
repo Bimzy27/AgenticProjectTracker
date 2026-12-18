@@ -32,6 +32,8 @@ import { RunOrchestrator } from './services/RunOrchestrator'
 import { SessionService } from './services/SessionService'
 import type { QueryFn } from './services/SessionService'
 import { SessionStorage } from './services/SessionStorage'
+import { CodexSessionStorage } from './services/CodexSessionStorage'
+import { GrokSessionStorage } from './services/GrokSessionStorage'
 import { SettingsStore } from './services/SettingsStore'
 import { SkillsService } from './services/SkillsService'
 import { TaskService } from './services/TaskService'
@@ -118,8 +120,10 @@ function composeServices(): {
   const settings = new SettingsStore(userDataDir)
   nativeTheme.themeSource = settings.getTheme()
   const git = new GitService()
-  // APT_CLAUDE_HOME is a test seam; undefined falls back to ~/.claude
+  // APT_CLAUDE_HOME/APT_CODEX_HOME/APT_GROK_HOME are test seams; unset falls back to each CLI's real home dir.
   const storage = new SessionStorage(process.env.APT_CLAUDE_HOME)
+  const codexStorage = new CodexSessionStorage(process.env.APT_CODEX_HOME)
+  const grokStorage = new GrokSessionStorage(process.env.APT_GROK_HOME)
 
   // Declared before the session sink so its closure can recompute the inbox.
   let inbox: InboxService | null = null
@@ -128,7 +132,7 @@ function composeServices(): {
   }
 
   const sessions = new SessionService(
-    storage,
+    [storage, codexStorage, grokStorage],
     store,
     userDataDir,
     {

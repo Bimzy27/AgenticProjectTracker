@@ -1,11 +1,11 @@
 # Agentic Project Tracker
 
-Mission control desktop app for long-running software projects: git diffs, Claude agent sessions, CI/CD pipelines, and release analytics, organized per project.
+Mission control desktop app for long-running software projects: git diffs, Claude/Codex/Grok agent sessions, CI/CD pipelines, and release analytics, organized per project.
 
 ## Language
 
 **Session**:
-A structured, agent-managed conversation with the Claude Agent SDK's `query()` protocol - permission modes, transcripts, tasks, escalations. Lives in the Sessions tab.
+A structured, inspectable conversation with a local agent CLI: transcripts, and for Claude, permission modes, tasks, and escalations too. Claude sessions are agent-managed through the Agent SDK's `query()` protocol (startable, resumable, controllable); Codex and Grok sessions are discovered from that CLI's own local storage and are view-only - see AgentSessionSource. Lives in the Sessions tab.
 _Avoid_: Terminal, shell, run (run/RunRecord is the task-delegation execution, a different concept again)
 
 **Terminal**:

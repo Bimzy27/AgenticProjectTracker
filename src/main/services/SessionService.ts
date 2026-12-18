@@ -3,14 +3,26 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import type { PermissionMode, Query, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type {
+  SessionAgentKind,
   SessionCurationPatch,
   SessionPermissionMode,
   SessionState,
   SessionSummary,
   TranscriptItem
 } from '@shared/domain'
+import type { AgentSessionSource } from './AgentSessionSource'
 import type { ProjectStore } from './ProjectStore'
-import type { SessionStorage } from './SessionStorage'
+
+/** Non-Claude discovered session ids are namespaced so they never collide with a Claude session id. */
+function namespacedId(kind: SessionAgentKind, sessionId: string): string {
+  return kind === 'claude' ? sessionId : `${kind}:${sessionId}`
+}
+
+/** Splits a namespaced id back into its source kind and the underlying raw session id. */
+function splitNamespacedId(id: string): { kind: SessionAgentKind; rawId: string } {
+  const match = id.match(/^(codex|grok):(.+)$/)
+  return match ? { kind: match[1] as SessionAgentKind, rawId: match[2] } : { kind: 'claude', rawId: id }
+}
 
 /** A session file touched this recently is assumed live in an external process. */
 const LIVE_EXTERNAL_WINDOW_MS = 2 * 60 * 1000
@@ -299,8 +311,12 @@ class ManagedSession {
 }
 
 /**
- * Discovers sessions from Claude's storage, runs managed sessions through the
- * Agent SDK, and overlays app-side curation (pin/rename/archive).
+ * Discovers sessions from every registered AgentSessionSource (Claude, Codex,
+ * Grok, or a future CLI), runs Claude's managed sessions through the Agent
+ * SDK, and overlays app-side curation (pin/rename/archive) across all of
+ * them. Only Claude sessions can be started, resumed, or otherwise
+ * controlled; Codex and Grok sessions are view-only, since neither CLI
+ * exposes an SDK the app can drive the way it drives Claude.
  */
 export class SessionService {
   private readonly curationPath: string
@@ -310,7 +326,7 @@ export class SessionService {
   private attributionLookup: (sdkSessionId: string) => SessionOwner | null = () => null
 
   constructor(
-    private readonly storage: SessionStorage,
+    private readonly sources: readonly AgentSessionSource[],
     private readonly projects: ProjectStore,
     userDataDir: string,
     private readonly sink: SessionEventSink,
@@ -324,27 +340,38 @@ export class SessionService {
     this.attributionLookup = lookup
   }
 
+  /** The Claude source; the only one managed sessions and delegated runs are started or resumed through. */
+  private get claudeStorage(): AgentSessionSource {
+    const claude = this.sources.find((s) => s.kind === 'claude')
+    if (!claude) throw new Error('No Claude session source registered')
+    return claude
+  }
+
   listSessions(projectId: string): SessionSummary[] {
     const project = this.projects.getOrThrow(projectId)
     const summaries = new Map<string, SessionSummary>()
 
-    for (const file of this.storage.listSessionFiles(project.path)) {
-      try {
-        const stored = this.storage.readSession(file.filePath)
-        summaries.set(
-          file.sessionId,
-          this.discoveredSummary(
-            projectId,
-            file.sessionId,
-            stored.summary,
-            stored.firstTimestamp,
-            stored.lastTimestamp ?? file.modifiedAt.toISOString(),
-            stored.messageCount,
-            file.modifiedAt
+    for (const source of this.sources) {
+      for (const file of source.listSessionFiles(project.path)) {
+        try {
+          const stored = source.readSession(file.filePath)
+          const id = namespacedId(source.kind, file.sessionId)
+          summaries.set(
+            id,
+            this.discoveredSummary(
+              projectId,
+              id,
+              source.kind,
+              stored.summary,
+              stored.firstTimestamp,
+              stored.lastTimestamp ?? file.modifiedAt.toISOString(),
+              stored.messageCount,
+              file.modifiedAt
+            )
           )
-        )
-      } catch {
-        // per-session failure must not break the listing
+        } catch {
+          // per-session failure must not break the listing
+        }
       }
     }
 
@@ -367,9 +394,12 @@ export class SessionService {
     const managedSession = this.managed.get(sessionId)
     if (managedSession) return [...managedSession.items]
     const project = this.projects.getOrThrow(projectId)
-    const file = this.storage.listSessionFiles(project.path).find((f) => f.sessionId === sessionId)
+    const { kind, rawId } = splitNamespacedId(sessionId)
+    const source = this.sources.find((s) => s.kind === kind)
+    if (!source) throw new Error(`Unknown session: ${sessionId}`)
+    const file = source.listSessionFiles(project.path).find((f) => f.sessionId === rawId)
     if (!file) throw new Error(`Unknown session: ${sessionId}`)
-    return this.storage.readSession(file.filePath).items
+    return source.readSession(file.filePath).items
   }
 
   startSession(projectId: string, prompt: string, mode: SessionPermissionMode): SessionSummary {
@@ -440,15 +470,19 @@ export class SessionService {
       managedSession.send(message)
       return
     }
-    // Discovered session: resume it through the SDK (D3), unless it is live elsewhere.
+    const { kind, rawId } = splitNamespacedId(sessionId)
+    if (kind !== 'claude') {
+      throw new Error(`${kind[0].toUpperCase()}${kind.slice(1)} sessions are view-only and cannot be resumed`)
+    }
+    // Discovered Claude session: resume it through the SDK (D3), unless it is live elsewhere.
     const project = this.projects.getOrThrow(projectId)
-    const file = this.storage.listSessionFiles(project.path).find((f) => f.sessionId === sessionId)
+    const file = this.claudeStorage.listSessionFiles(project.path).find((f) => f.sessionId === rawId)
     if (!file) throw new Error(`Unknown session: ${sessionId}`)
     if (this.isLiveExternal(file.modifiedAt)) {
       throw new Error('This session is currently controlled by another process and is view-only')
     }
     const session = this.createManaged(projectId, project.path, 'plan')
-    session.start(message, sessionId)
+    session.start(message, rawId)
   }
 
   async setSessionMode(_projectId: string, sessionId: string, mode: SessionPermissionMode): Promise<void> {
@@ -537,6 +571,7 @@ export class SessionService {
     return {
       id: session.localId,
       projectId: session.projectId,
+      agentKind: 'claude',
       title: curation.title ?? null,
       summary: firstUser && firstUser.kind === 'user' ? truncate(firstUser.text) : null,
       startedAt: session.startedAt,
@@ -556,6 +591,7 @@ export class SessionService {
   private discoveredSummary(
     projectId: string,
     sessionId: string,
+    agentKind: SessionAgentKind,
     summary: string | null,
     startedAt: string | null,
     lastActivityAt: string | null,
@@ -568,6 +604,7 @@ export class SessionService {
     return {
       id: sessionId,
       projectId,
+      agentKind,
       title: curation.title ?? null,
       summary: summary ? truncate(summary) : null,
       startedAt,

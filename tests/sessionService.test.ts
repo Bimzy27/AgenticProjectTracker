@@ -2,6 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  AgentSessionSource,
+  StoredSession,
+  StoredSessionFile
+} from '../src/main/services/AgentSessionSource'
 
 // Mock the Agent SDK before importing the service under test.
 const queryMock = vi.fn()
@@ -73,7 +78,7 @@ describe('SessionService', () => {
     projectId = store.add({ path: projectPath, name: 'Demo', tags: [], github: null }).id
     sink = { sessionUpdated: vi.fn(), transcriptAppended: vi.fn() }
     const storage = new SessionStorage(claudeHome)
-    service = new SessionService(storage, store, userData, sink as never)
+    service = new SessionService([storage], store, userData, sink as never)
     currentQuery = fakeQuery()
     queryMock.mockReset()
     queryMock.mockImplementation(() => currentQuery)
@@ -284,7 +289,7 @@ describe('SessionService', () => {
     service.curateSession(projectId, 'old-session', { pinned: true, title: 'Login bug hunt' })
     service.curateSession(projectId, 'old-session', { archived: true })
 
-    const reloaded = new SessionService(new SessionStorage(claudeHome), store, userData, sink as never)
+    const reloaded = new SessionService([new SessionStorage(claudeHome)], store, userData, sink as never)
     const [session] = reloaded.listSessions(projectId)
     expect(session).toMatchObject({ pinned: true, title: 'Login bug hunt', archived: true })
     // underlying jsonl still parses fine
@@ -451,5 +456,65 @@ describe('SessionService', () => {
     service.curateSession(projectId, 'a', { pinned: true })
     const sessions = service.listSessions(projectId)
     expect(sessions[0].id).toBe('a')
+  })
+
+  describe('non-Claude session sources', () => {
+    function fakeSource(
+      kind: 'codex' | 'grok',
+      file: StoredSessionFile,
+      session: StoredSession
+    ): AgentSessionSource {
+      return {
+        kind,
+        listSessionFiles: () => [file],
+        readSession: (filePath) => (filePath === file.filePath ? session : { ...session, items: [] })
+      }
+    }
+
+    it('merges a view-only source into the session list under a namespaced id, tagged with its agent kind', () => {
+      const codex = fakeSource(
+        'codex',
+        { sessionId: 'raw-1', filePath: '/fake/codex-1.jsonl', modifiedAt: new Date(Date.now() - 60_000) },
+        {
+          sessionId: 'raw-1',
+          items: [{ kind: 'user', text: 'hello from codex', at: null }],
+          summary: 'hello from codex',
+          firstTimestamp: null,
+          lastTimestamp: null,
+          messageCount: 1,
+          skippedRecords: 0
+        }
+      )
+      const mixed = new SessionService(
+        [new SessionStorage(claudeHome), codex],
+        store,
+        userData,
+        sink as never
+      )
+
+      const [session] = mixed.listSessions(projectId)
+      expect(session).toMatchObject({ id: 'codex:raw-1', agentKind: 'codex', origin: 'discovered' })
+      expect(mixed.getTranscript(projectId, 'codex:raw-1')).toEqual([
+        { kind: 'user', text: 'hello from codex', at: null }
+      ])
+    })
+
+    it('rejects responding to a non-Claude session instead of misreading it as an unknown Claude session', () => {
+      const grok = fakeSource(
+        'grok',
+        { sessionId: 'raw-2', filePath: '/fake/grok-1.jsonl', modifiedAt: new Date() },
+        {
+          sessionId: 'raw-2',
+          items: [],
+          summary: null,
+          firstTimestamp: null,
+          lastTimestamp: null,
+          messageCount: 0,
+          skippedRecords: 0
+        }
+      )
+      const mixed = new SessionService([new SessionStorage(claudeHome), grok], store, userData, sink as never)
+      expect(() => mixed.respondToSession(projectId, 'grok:raw-2', 'hi')).toThrow(/view-only/)
+    })
   })
 })

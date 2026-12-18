@@ -3,7 +3,29 @@
 ## Purpose
 
 Discover, view, and interact with Claude CLI agent sessions per tracked project: transcripts, responding to sessions awaiting input, permission-mode control, curation, and attention indicators.
+Codex CLI and Grok Build CLI sessions for the same project are discovered and shown alongside Claude's, view-only.
 ## Requirements
+### Requirement: Discover Codex and Grok sessions per project, view-only
+
+The system SHALL discover OpenAI Codex CLI and xAI Grok Build CLI sessions associated with each tracked project by reading each CLI's local session storage, and list them alongside Claude sessions in the same Sessions tab, tagged with their originating agent kind.
+Discovery SHALL tolerate unknown, malformed, or unrecognized records by skipping them without failing the overall listing, consistent with Claude session discovery.
+Codex and Grok sessions SHALL be view-only: the system SHALL NOT offer to respond to them, change their permission mode, or interrupt them, since neither CLI exposes a mechanism the app can drive the way it drives Claude through the Agent SDK.
+
+#### Scenario: Project has Codex or Grok session history
+
+- **WHEN** the user opens the Sessions tab for a project that has local Codex or Grok session history for that project's working directory
+- **THEN** those sessions are listed alongside any Claude sessions, each labeled with its agent kind (Claude, Codex, or Grok)
+
+#### Scenario: Viewing a Codex or Grok session's transcript
+
+- **WHEN** the user opens a discovered Codex or Grok session
+- **THEN** its transcript is shown in order, and no respond box, mode control, or interrupt action is offered
+
+#### Scenario: Filtering the session list by agent kind
+
+- **WHEN** the user filters the Sessions tab to one agent kind
+- **THEN** only sessions from that kind are shown
+
 ### Requirement: Discover Claude CLI sessions per project
 
 The system SHALL discover Claude CLI sessions associated with each tracked project by reading Claude's local session storage.

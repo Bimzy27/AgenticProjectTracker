@@ -343,6 +343,27 @@ select:focus {
   color: var(--accent);
   border-color: var(--accent);
 }
+.agent-kind-filter {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0 4px;
+}
+.badge.agent-kind {
+  font-weight: 600;
+}
+.badge.agent-kind-claude {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.badge.agent-kind-codex {
+  color: var(--success);
+  border-color: var(--success);
+}
+.badge.agent-kind-grok {
+  color: var(--warning);
+  border-color: var(--warning);
+}
 
 /* Dashboard */
 .project-grid {

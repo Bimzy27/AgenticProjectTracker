@@ -2,24 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { TranscriptItem } from '@shared/domain'
-
-export interface StoredSessionFile {
-  sessionId: string
-  filePath: string
-  modifiedAt: Date
-}
-
-export interface StoredSession {
-  sessionId: string
-  items: TranscriptItem[]
-  /** From Claude's summary records, when present. */
-  summary: string | null
-  firstTimestamp: string | null
-  lastTimestamp: string | null
-  messageCount: number
-  /** Records that failed to parse and were skipped. */
-  skippedRecords: number
-}
+import type { AgentSessionSource, StoredSession, StoredSessionFile } from './AgentSessionSource'
 
 /**
  * Adapter over Claude Code's local session storage
@@ -28,7 +11,9 @@ export interface StoredSession {
  * The format is undocumented, so parsing is deliberately tolerant: any record
  * that cannot be understood is counted and skipped, never thrown (D3 risk).
  */
-export class SessionStorage {
+export class SessionStorage implements AgentSessionSource {
+  readonly kind = 'claude' as const
+
   constructor(private readonly claudeHome: string = join(homedir(), '.claude')) {}
 
   /** Claude encodes the project path by replacing path separators and punctuation with '-'. */

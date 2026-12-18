@@ -12,6 +12,7 @@ Get from clone to a running app in under five minutes.
 - **git** on PATH.
 - **Windows** is the primary platform; macOS/Linux are untested but nothing is intentionally Windows-only.
 - Optional: [Claude Code CLI](https://claude.com/claude-code) installed and logged in, needed only for the agent-session and delegation features.
+- Optional: OpenAI Codex CLI and/or xAI Grok Build CLI, needed only to see their sessions in the Sessions tab (view-only; the app cannot start, resume, or control them).
 - Optional: a GitHub Personal Access Token, needed only for pipelines and analytics (see First run below).
 
 ### Run it
@@ -70,6 +71,7 @@ The installer is unsigned, so Windows SmartScreen will warn on first run; choose
 - **Attention inbox**: one cross-project queue for everything that needs you - agent questions, tool permission requests, exhausted retries, and completed runs awaiting review - all answerable in place.
 - **Dashboard**: every tracked project at a glance - branch, dirty state, delegated task states with live progress, agent sessions needing attention, pipeline status with a rolling build-failure rate, filterable by category.
 - **Agent sessions**: discovers Claude CLI sessions per project, shows transcripts live, lets you respond to waiting sessions, and toggles permission modes (plan / accept edits / auto) on sessions managed by the app.
+  Codex CLI and Grok Build sessions for the same project are discovered and shown alongside Claude's, view-only (Claude is the only CLI the app can start, resume, or otherwise control).
 - **Diff viewer**: working tree (staged/unstaged/untracked) and ref-to-ref diffs, grouped by directory, syntax highlighted, unified or side-by-side.
 - **Pipeline monitoring**: a pluggable set of pipeline providers (GitHub Actions workflow runs, Vercel deployments) polled per project - ETag conditional requests where supported, per-provider backoff, desktop notifications on failures with click-through to the run, in-app build/deploy log inspection, and a rolling failure-rate indicator on the dashboard for at-a-glance build stability.
   Adding another provider needs no changes to the data model or UI.
@@ -100,7 +102,7 @@ Do not "fix" these:
 
 - `react`, `react-dom`, and `highlight.js` are `devDependencies` on purpose: Vite bundles them into the output, and keeping `dependencies` to true runtime modules (SDK, simple-git, octokit, chokidar) keeps the packaged app lean.
 - Vite is pinned to v7 with `@vitejs/plugin-react@5` because `electron-vite@5` does not support Vite 8.
-- Claude session JSONL parsing (`src/main/services/SessionStorage.ts`) is deliberately tolerant because the format is undocumented; malformed lines are skipped and a bad session must never break a listing.
+- Session JSONL parsing (`src/main/services/SessionStorage.ts`, `CodexSessionStorage.ts`, `GrokSessionStorage.ts`) is deliberately tolerant because each CLI's format is undocumented or only partially documented; malformed lines are skipped and a bad session must never break a listing. Grok's parser in particular was written against public docs only, with no local Grok Build install to verify the record schema against - expect to harden it once it sees real data.
 - Code never stats, reads, or watches `*.asar` files in tracked project trees: in a packaged app Electron's patched `fs` caches an open handle, which locks the file on Windows.
 
 ## Development workflow

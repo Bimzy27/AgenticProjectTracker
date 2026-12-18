@@ -24,7 +24,8 @@ It talks to the main process only through the preload bridge typed by `TrackerAp
 
 ## session-parsing-stays-in-storage
 
-Parsing of Claude session JSONL files (an undocumented format) is confined to `src/main/services/SessionStorage.ts` and must stay tolerant: malformed lines or unknown shapes are skipped, and a single bad session must never break a listing.
+Scope: src/main/services/SessionStorage.ts, src/main/services/CodexSessionStorage.ts, src/main/services/GrokSessionStorage.ts
+Parsing of a CLI's local session files (each an undocumented or only partially documented format) is confined to that CLI's own `*SessionStorage.ts` (implementing `AgentSessionSource`) and must stay tolerant: malformed lines, unrecognized item shapes, or an unmatched project must be skipped, and a single bad session or source must never break a listing.
 
 ## never-open-asar-files
 

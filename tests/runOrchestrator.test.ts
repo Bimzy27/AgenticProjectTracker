@@ -42,6 +42,7 @@ class FakeSessions implements RunSessionPort {
     return {
       id,
       projectId,
+      agentKind: 'claude',
       title: null,
       summary: null,
       startedAt: new Date().toISOString(),
